@@ -1,0 +1,121 @@
+
+"""Train a baseline regression model on the Abalone dataset."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import joblib
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+DATA_PATH = ROOT_DIR / "data" / "abalone.csv"
+ARTIFACT_DIR = ROOT_DIR / "artifacts"
+TARGET = "Rings"
+
+NUMERIC_FEATURES = [
+    "Length",
+    "Diameter",
+    "Height",
+    "Whole_weight",
+    "Shucked_weight",
+    "Viscera_weight",
+    "Shell_weight",
+]
+
+
+def load_data(path: Path) -> pd.DataFrame:
+    """Load and validate the Abalone CSV."""
+    data = pd.read_csv(path)
+
+    required_columns = NUMERIC_FEATURES + ["Sex", TARGET]
+    missing = sorted(set(required_columns) - set(data.columns))
+
+    if missing:
+        raise ValueError(f"Missing required columns: {missing}")
+
+    if data.empty:
+        raise ValueError("Dataset is empty.")
+
+    if data[required_columns].isnull().any().any():
+        raise ValueError("Dataset contains missing values.")
+
+    return data
+
+
+def build_pipeline() -> Pipeline:
+    """Create a preprocessing and regression pipeline."""
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ("numeric", "passthrough", NUMERIC_FEATURES),
+            (
+                "categorical",
+                OneHotEncoder(handle_unknown="ignore"),
+                ["Sex"],
+            ),
+        ]
+    )
+
+    return Pipeline(
+        steps=[
+            ("preprocessor", preprocessor),
+            (
+                "model",
+                RandomForestRegressor(
+                    n_estimators=100,
+                    random_state=42,
+                    n_jobs=-1,
+                ),
+            ),
+        ]
+    )
+
+
+def train() -> dict[str, Any]:
+    """Train, evaluate, and save the baseline model."""
+    data = load_data(DATA_PATH)
+
+    features = data.drop(columns=[TARGET])
+    target = data[TARGET]
+
+    x_train, x_test, y_train, y_test = train_test_split(
+        features,
+        target,
+        test_size=0.2,
+        random_state=42,
+    )
+
+    pipeline = build_pipeline()
+    pipeline.fit(x_train, y_train)
+    predictions = pipeline.predict(x_test)
+
+    metrics: dict[str, Any] = {
+        "model": "RandomForestRegressor",
+        "target": TARGET,
+        "train_rows": len(x_train),
+        "test_rows": len(x_test),
+        "mae": float(mean_absolute_error(y_test, predictions)),
+        "rmse": float(root_mean_squared_error(y_test, predictions)),
+    }
+
+    ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipeline, ARTIFACT_DIR / "model.joblib")
+
+    (ARTIFACT_DIR / "metrics.json").write_text(
+        json.dumps(metrics, indent=2),
+        encoding="utf-8",
+    )
+
+    return metrics
+
+
+if __name__ == "__main__":
+    print(json.dumps(train(), indent=2))
