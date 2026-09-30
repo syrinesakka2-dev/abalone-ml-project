@@ -1,0 +1,5 @@
+outs:
+- md5: 6f87d19480312440545221fc2875efa4
+  size: 191968
+  hash: md5
+  path: abalone.csv
