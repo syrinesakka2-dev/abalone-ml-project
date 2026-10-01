@@ -1,5 +1,5 @@
 
-"""Train a baseline regression model on the Abalone dataset."""
+"""Train and track a regression model on the Abalone dataset."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import mlflow
+import mlflow.sklearn
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
@@ -19,6 +21,8 @@ from sklearn.preprocessing import OneHotEncoder
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT_DIR / "data" / "abalone.csv"
 ARTIFACT_DIR = ROOT_DIR / "artifacts"
+MLFLOW_DIR = ROOT_DIR / "mlruns"
+EXPERIMENT_NAME = "abalone-rings-regression"
 TARGET = "Rings"
 
 NUMERIC_FEATURES = [
@@ -80,7 +84,7 @@ def build_pipeline() -> Pipeline:
 
 
 def train() -> dict[str, Any]:
-    """Train, evaluate, and save the baseline model."""
+    """Train, evaluate, track, and save the regression model."""
     data = load_data(DATA_PATH)
 
     features = data.drop(columns=[TARGET])
@@ -94,17 +98,42 @@ def train() -> dict[str, Any]:
     )
 
     pipeline = build_pipeline()
-    pipeline.fit(x_train, y_train)
-    predictions = pipeline.predict(x_test)
 
-    metrics: dict[str, Any] = {
-        "model": "RandomForestRegressor",
-        "target": TARGET,
-        "train_rows": len(x_train),
-        "test_rows": len(x_test),
-        "mae": float(mean_absolute_error(y_test, predictions)),
-        "rmse": float(root_mean_squared_error(y_test, predictions)),
-    }
+    with mlflow.start_run(experiment_id=_get_experiment_id()):
+        pipeline.fit(x_train, y_train)
+        predictions = pipeline.predict(x_test)
+
+        metrics: dict[str, Any] = {
+            "model": "RandomForestRegressor",
+            "target": TARGET,
+            "train_rows": len(x_train),
+            "test_rows": len(x_test),
+            "mae": float(mean_absolute_error(y_test, predictions)),
+            "rmse": float(root_mean_squared_error(y_test, predictions)),
+        }
+
+        mlflow.log_params(
+            {
+                "model_type": "RandomForestRegressor",
+                "target": TARGET,
+                "n_estimators": 100,
+                "random_state": 42,
+                "test_size": 0.2,
+                "training_rows": len(x_train),
+                "testing_rows": len(x_test),
+            }
+        )
+        mlflow.log_metrics(
+            {
+                "mae": metrics["mae"],
+                "rmse": metrics["rmse"],
+            }
+        )
+        mlflow.log_dict(metrics, "metrics.json")
+        mlflow.sklearn.log_model(
+            sk_model=pipeline,
+            artifact_path="model",
+        )
 
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, ARTIFACT_DIR / "model.joblib")
@@ -115,6 +144,16 @@ def train() -> dict[str, Any]:
     )
 
     return metrics
+
+
+def _get_experiment_id() -> str:
+    """Get or create the MLflow experiment."""
+    tracking_path = MLFLOW_DIR.resolve()
+    tracking_path.mkdir(parents=True, exist_ok=True)
+    mlflow.set_tracking_uri(tracking_path.as_uri())
+
+    experiment = mlflow.set_experiment(EXPERIMENT_NAME)
+    return experiment.experiment_id
 
 
 if __name__ == "__main__":
