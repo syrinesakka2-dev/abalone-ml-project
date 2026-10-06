@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from src.monitoring import log_prediction
 
 import joblib
 import pandas as pd
@@ -68,6 +69,7 @@ def predict(features: AbaloneFeatures) -> PredictionResponse:
         model = joblib.load(MODEL_PATH)
         input_data = pd.DataFrame([features.model_dump()])
         prediction = float(model.predict(input_data)[0])
+        log_prediction(features.model_dump(), prediction)
     except (ValueError, OSError, KeyError) as exc:
         raise HTTPException(
             status_code=500,

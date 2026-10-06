@@ -9,3 +9,4 @@ mlruns/
 .env
 .vscode/
 .pyright/
+data/predictions.csv
