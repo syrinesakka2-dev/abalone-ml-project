@@ -152,3 +152,22 @@ def test_train_endpoint_handles_missing_file(
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Dataset not found"
+
+def test_predict_logs_prediction(monkeypatch) -> None:
+    """Prediction endpoint logs the input and prediction."""
+    logged: dict[str, object] = {}
+
+    def fake_log_prediction(
+        features: dict[str, object],
+        predicted_rings: float,
+    ) -> None:
+        logged["features"] = features
+        logged["predicted_rings"] = predicted_rings
+
+    monkeypatch.setattr(api_module, "log_prediction", fake_log_prediction)
+
+    response = client.post("/predict", json=valid_payload())
+
+    assert response.status_code == 200
+    assert logged["features"] == valid_payload()
+    assert isinstance(logged["predicted_rings"], float)
