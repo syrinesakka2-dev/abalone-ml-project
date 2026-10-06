@@ -10,3 +10,4 @@ mlruns/
 .vscode/
 .pyright/
 data/predictions.csv
+reports/*.html
