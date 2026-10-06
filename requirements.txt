@@ -15,7 +15,7 @@ scipy==1.18.1
 six==1.17.0
 threadpoolctl==3.7.0
 tzdata==2026.4
-
+evidently==0.7.23
 mlflow==2.22.0
 
 fastapi==0.142.2
