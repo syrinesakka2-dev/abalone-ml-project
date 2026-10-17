@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from evidently import Report
@@ -40,8 +41,8 @@ def generate_drift_report() -> Path:
     reference_data = pd.read_csv(DATA_PATH)
     current_data = pd.read_csv(PREDICTIONS_PATH)
 
-    reference_features = reference_data[FEATURE_COLUMNS]
-    current_features = current_data[FEATURE_COLUMNS]
+    reference_features: Any = reference_data[FEATURE_COLUMNS]
+    current_features: Any = current_data[FEATURE_COLUMNS]
 
     report = Report([DataDriftPreset()])
     result = report.run(

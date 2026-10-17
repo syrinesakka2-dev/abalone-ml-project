@@ -1,4 +1,3 @@
-
 """Tests for the Abalone training pipeline."""
 
 import json
@@ -40,17 +39,19 @@ def test_load_data_rejects_empty_dataset(tmp_path: Path) -> None:
     """An empty dataset should be rejected."""
     path = tmp_path / "empty.csv"
     pd.DataFrame(
-        columns=[
-            "Sex",
-            "Length",
-            "Diameter",
-            "Height",
-            "Whole_weight",
-            "Shucked_weight",
-            "Viscera_weight",
-            "Shell_weight",
-            "Rings",
-        ]
+        columns=pd.Index(
+            [
+                "Sex",
+                "Length",
+                "Diameter",
+                "Height",
+                "Whole_weight",
+                "Shucked_weight",
+                "Viscera_weight",
+                "Shell_weight",
+                "Rings",
+            ]
+        )
     ).to_csv(path, index=False)
 
     with pytest.raises(ValueError, match="Dataset is empty"):

@@ -16,6 +16,7 @@ from src import api as api_module
 
 client = TestClient(api_module.app)
 
+
 def valid_payload() -> dict[str, object]:
     """Return a valid prediction request."""
     return {
@@ -35,6 +36,7 @@ def test_health_endpoint() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
 
 def test_predict_returns_prediction(
     tmp_path: Path,
@@ -152,6 +154,7 @@ def test_train_endpoint_handles_missing_file(
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Dataset not found"
+
 
 def test_predict_logs_prediction(monkeypatch) -> None:
     """Prediction endpoint logs the input and prediction."""
