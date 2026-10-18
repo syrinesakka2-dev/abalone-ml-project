@@ -1,4 +1,3 @@
-
 """Train and track a regression model on the Abalone dataset."""
 
 from __future__ import annotations
@@ -49,7 +48,7 @@ def load_data(path: Path) -> pd.DataFrame:
     if data.empty:
         raise ValueError("Dataset is empty.")
 
-    if data[required_columns].isnull().any().any():
+    if data[required_columns].isnull().to_numpy().any():
         raise ValueError("Dataset contains missing values.")
 
     return data
@@ -123,14 +122,19 @@ def train() -> dict[str, Any]:
                 "testing_rows": len(x_test),
             }
         )
+
         mlflow.log_metrics(
             {
                 "mae": metrics["mae"],
                 "rmse": metrics["rmse"],
             }
         )
+
         mlflow.log_dict(metrics, "metrics.json")
-        mlflow.sklearn.log_model(
+
+        # MLflow's sklearn module does not currently expose complete
+        # type information to Pyright.
+        mlflow.sklearn.log_model(  # pyright: ignore[reportPrivateImportUsage]
             sk_model=pipeline,
             artifact_path="model",
         )

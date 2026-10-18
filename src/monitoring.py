@@ -33,7 +33,10 @@ def log_prediction(features: dict[str, object], predicted_rings: float) -> None:
         "predicted_rings": predicted_rings,
     }
 
-    row = pd.DataFrame([record], columns=PREDICTION_COLUMNS)
+    row = pd.DataFrame(
+        [record],
+        columns=pd.Index(PREDICTION_COLUMNS),
+    )
 
     if PREDICTIONS_PATH.exists():
         row.to_csv(PREDICTIONS_PATH, mode="a", header=False, index=False)

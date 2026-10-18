@@ -1,12 +1,10 @@
-
-
 """Tests for the Abalone REST API."""
-
 
 from pathlib import Path
 
 import joblib
 import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from sklearn.dummy import DummyRegressor
@@ -15,6 +13,7 @@ from src import api as api_module
 
 
 client = TestClient(api_module.app)
+
 
 def valid_payload() -> dict[str, object]:
     """Return a valid prediction request."""
@@ -35,6 +34,7 @@ def test_health_endpoint() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
 
 def test_predict_returns_prediction(
     tmp_path: Path,
@@ -153,21 +153,42 @@ def test_train_endpoint_handles_missing_file(
     assert response.status_code == 400
     assert response.json()["detail"] == "Dataset not found"
 
-def test_predict_logs_prediction(monkeypatch) -> None:
+
+def test_predict_logs_prediction(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Prediction endpoint logs the input and prediction."""
     logged: dict[str, object] = {}
+
+    class FakeModel:
+        """Fake model used to test prediction logging."""
+
+        def predict(self, input_data: pd.DataFrame) -> list[float]:
+            """Return a fixed prediction."""
+            return [12.5]
+
+    def fake_load_model(_: object) -> FakeModel:
+        """Return the fake model instead of loading a real model."""
+        return FakeModel()
 
     def fake_log_prediction(
         features: dict[str, object],
         predicted_rings: float,
     ) -> None:
+        """Store the logged prediction for assertions."""
         logged["features"] = features
         logged["predicted_rings"] = predicted_rings
 
+    model_path = tmp_path / "model.joblib"
+    model_path.touch()
+
+    monkeypatch.setattr(api_module, "MODEL_PATH", model_path)
+    monkeypatch.setattr(api_module.joblib, "load", fake_load_model)
     monkeypatch.setattr(api_module, "log_prediction", fake_log_prediction)
 
     response = client.post("/predict", json=valid_payload())
 
     assert response.status_code == 200
     assert logged["features"] == valid_payload()
-    assert isinstance(logged["predicted_rings"], float)
+    assert logged["predicted_rings"] == 12.5
