@@ -137,6 +137,7 @@ def train() -> dict[str, Any]:
         mlflow.sklearn.log_model(  # pyright: ignore[reportPrivateImportUsage]
             sk_model=pipeline,
             artifact_path="model",
+            registered_model_name="abalone-rings-regressor",
         )
 
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
