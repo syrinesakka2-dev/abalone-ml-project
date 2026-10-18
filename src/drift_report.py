@@ -14,6 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT_DIR / "data" / "abalone.csv"
 PREDICTIONS_PATH = ROOT_DIR / "data" / "predictions.csv"
 REPORT_PATH = ROOT_DIR / "reports" / "drift_report.html"
+SUMMARY_PATH = ROOT_DIR / "reports" / "drift_summary.json"
 
 FEATURE_COLUMNS = [
     "Sex",
@@ -25,6 +26,12 @@ FEATURE_COLUMNS = [
     "Viscera_weight",
     "Shell_weight",
 ]
+DRIFT_THRESHOLD = 0.5
+
+
+def should_retrain(drift_share: float) -> bool:
+    """Return True when the share of drifting features reaches the threshold."""
+    return drift_share >= DRIFT_THRESHOLD
 
 
 def generate_drift_report() -> Path:

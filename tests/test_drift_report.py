@@ -6,6 +6,22 @@ import pandas as pd
 import pytest
 
 from src import drift_report
+from src.drift_report import DRIFT_THRESHOLD, should_retrain
+
+
+def test_should_retrain_below_threshold() -> None:
+    """Retraining should not be recommended below the drift threshold."""
+    assert should_retrain(DRIFT_THRESHOLD - 0.01) is False
+
+
+def test_should_retrain_at_threshold() -> None:
+    """Retraining should be recommended at the drift threshold."""
+    assert should_retrain(DRIFT_THRESHOLD) is True
+
+
+def test_should_retrain_above_threshold() -> None:
+    """Retraining should be recommended above the drift threshold."""
+    assert should_retrain(DRIFT_THRESHOLD + 0.01) is True
 
 
 def test_generate_drift_report(tmp_path: Path, monkeypatch) -> None:
