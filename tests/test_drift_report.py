@@ -24,11 +24,31 @@ def test_should_retrain_above_threshold() -> None:
     assert should_retrain(DRIFT_THRESHOLD + 0.01) is True
 
 
+def test_get_drift_share() -> None:
+    """Extract the drift share from an Evidently result."""
+
+    class FakeResult:
+        """Minimal Evidently result representation for testing."""
+
+        def dict(self) -> dict[str, list[dict[str, object]]]:
+            return {
+                "metrics": [
+                    {
+                        "metric_name": "DriftedColumnsCount",
+                        "value": {"share": 0.75},
+                    }
+                ]
+            }
+
+    assert drift_report._get_drift_share(FakeResult()) == 0.75
+
+
 def test_generate_drift_report(tmp_path: Path, monkeypatch) -> None:
-    """Generate an HTML drift report from reference and current data."""
+    """Generate an HTML drift report and retraining summary."""
     reference_path = tmp_path / "abalone.csv"
     predictions_path = tmp_path / "predictions.csv"
     report_path = tmp_path / "reports" / "drift_report.html"
+    summary_path = tmp_path / "reports" / "drift_summary.json"
 
     reference_data = pd.DataFrame(
         [
@@ -74,12 +94,26 @@ def test_generate_drift_report(tmp_path: Path, monkeypatch) -> None:
         predictions_path,
     )
     monkeypatch.setattr(drift_report, "REPORT_PATH", report_path)
+    monkeypatch.setattr(drift_report, "SUMMARY_PATH", summary_path)
+    monkeypatch.setattr(
+        drift_report,
+        "_get_drift_share",
+        lambda result: 0.6,
+    )
 
     result = drift_report.generate_drift_report()
 
     assert result == report_path
     assert report_path.exists()
     assert report_path.stat().st_size > 0
+
+    assert summary_path.exists()
+
+    summary = summary_path.read_text(encoding="utf-8")
+    assert '"drift_share": 0.6' in summary
+    assert '"drift_threshold": 0.5' in summary
+    assert '"retraining_recommended": true' in summary
+    assert '"analyzed_features": 8' in summary
 
 
 def test_generate_drift_report_requires_reference_data(
