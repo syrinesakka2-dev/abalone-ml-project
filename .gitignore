@@ -11,3 +11,5 @@ mlruns/
 .pyright/
 data/predictions.csv
 reports/*.html
+reports/drift_summary.json
+
