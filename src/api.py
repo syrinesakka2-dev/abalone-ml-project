@@ -1,15 +1,18 @@
+
 """REST API for training and predicting Abalone ring counts."""
 
 from __future__ import annotations
 
+import json
 from typing import Any
-from src.monitoring import log_prediction
 
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from src.drift_report import SUMMARY_PATH
+from src.monitoring import log_prediction
 from src.train import ARTIFACT_DIR, train
 
 
@@ -77,3 +80,21 @@ def predict(features: AbaloneFeatures) -> PredictionResponse:
         ) from exc
 
     return PredictionResponse(predicted_rings=prediction)
+
+
+@app.get("/drift")
+def get_drift_status() -> dict[str, Any]:
+    """Return the latest saved data drift summary."""
+    if not SUMMARY_PATH.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Drift summary not found. Generate the drift report first.",
+        )
+
+    try:
+        return json.loads(SUMMARY_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not read the drift summary.",
+        ) from exc
