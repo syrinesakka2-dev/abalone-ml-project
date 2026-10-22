@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+import os
 
 import joblib
 import mlflow
@@ -21,6 +22,10 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT_DIR / "data" / "abalone.csv"
 ARTIFACT_DIR = ROOT_DIR / "artifacts"
 MLFLOW_DIR = ROOT_DIR / "mlruns"
+MLFLOW_TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    MLFLOW_DIR.resolve().as_uri(),
+)
 EXPERIMENT_NAME = "abalone-rings-regression"
 TARGET = "Rings"
 
@@ -153,13 +158,12 @@ def train() -> dict[str, Any]:
 
 def _get_experiment_id() -> str:
     """Get or create the MLflow experiment."""
-    tracking_path = MLFLOW_DIR.resolve()
-    tracking_path.mkdir(parents=True, exist_ok=True)
-    mlflow.set_tracking_uri(tracking_path.as_uri())
+    if MLFLOW_TRACKING_URI.startswith(("http://", "https://")):
+        mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+    else:
+        tracking_path = MLFLOW_DIR.resolve()
+        tracking_path.mkdir(parents=True, exist_ok=True)
+        mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 
     experiment = mlflow.set_experiment(EXPERIMENT_NAME)
     return experiment.experiment_id
-
-
-if __name__ == "__main__":
-    print(json.dumps(train(), indent=2))
