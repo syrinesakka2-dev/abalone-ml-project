@@ -1,5 +1,7 @@
+
 """Tests for the Abalone REST API."""
 
+import json
 from pathlib import Path
 
 import joblib
@@ -32,6 +34,7 @@ def valid_payload() -> dict[str, object]:
 def test_health_endpoint() -> None:
     """The health endpoint should report that the API is healthy."""
     response = client.get("/health")
+
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
@@ -169,7 +172,7 @@ def test_predict_logs_prediction(
             return [12.5]
 
     def fake_load_model(_: object) -> FakeModel:
-        """Return the fake model instead of loading a real model."""
+        """Return the fake model instead of loading it."""
         return FakeModel()
 
     def fake_log_prediction(
@@ -192,3 +195,58 @@ def test_predict_logs_prediction(
     assert response.status_code == 200
     assert logged["features"] == valid_payload()
     assert logged["predicted_rings"] == 12.5
+
+
+def test_drift_endpoint_returns_summary(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The drift endpoint should return the saved summary."""
+    summary_path = tmp_path / "drift_summary.json"
+    summary = {
+        "drift_share": 0.75,
+        "drift_threshold": 0.5,
+        "retraining_recommended": True,
+        "analyzed_features": 8,
+    }
+    summary_path.write_text(
+        json.dumps(summary),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(api_module, "SUMMARY_PATH", summary_path)
+
+    response = client.get("/drift")
+
+    assert response.status_code == 200
+    assert response.json() == summary
+
+
+def test_drift_endpoint_without_summary_returns_404(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The drift endpoint should return 404 if no summary exists."""
+    summary_path = tmp_path / "missing_summary.json"
+    monkeypatch.setattr(api_module, "SUMMARY_PATH", summary_path)
+
+    response = client.get("/drift")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == (
+        "Drift summary not found. Generate the drift report first."
+    )
+
+
+def test_drift_endpoint_with_invalid_json_returns_500(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The drift endpoint should return 500 for invalid summary JSON."""
+    summary_path = tmp_path / "invalid_summary.json"
+    summary_path.write_text("{invalid json", encoding="utf-8")
+    monkeypatch.setattr(api_module, "SUMMARY_PATH", summary_path)
+
+    response = client.get("/drift")
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Could not read the drift summary."
