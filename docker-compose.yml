@@ -1,14 +1,31 @@
+
 services:
+  mlflow:
+    build: .
+    container_name: abalone-mlflow
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlruns/mlflow.db --default-artifact-root /mlartifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlruns
+      - ./mlartifacts:/mlartifacts
+
   api:
     build: .
     container_name: abalone-api
     command: uvicorn src.api:app --host 0.0.0.0 --port 8000
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
       - "8000:8000"
     volumes:
       - ./data:/app/data
       - ./artifacts:/app/artifacts
       - ./reports:/app/reports
+      - ./mlruns:/app/mlruns
+      - ./mlartifacts:/mlartifacts
+    depends_on:
+      - mlflow
 
   dashboard:
     build: .
