@@ -538,3 +538,8 @@ https://archive.ics.uci.edu/dataset/1/abalone
 GitHub repository:
 
 https://github.com/syrinesakka2-dev/abalone-ml-project
+
+
+## AI Assistance
+
+Claude was used as an AI assistance tool during the development of this project. It helped with understanding project requirements, discussing implementation approaches, troubleshooting errors, improving documentation, and preparing testing and deployment steps.
